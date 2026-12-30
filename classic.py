@@ -75,10 +75,12 @@ def apply():
                 let height: CGFloat = component.isCompact ? 44.0 : 49.0
                 let length = max(0.0, availableLength)
                 let step = length / CGFloat(component.items.count)
-                let frames = component.items.indices.map { index -> CGRect in
+                var frames: [CGRect] = []
+                frames.reserveCapacity(component.items.count)
+                for index in 0..<component.items.count {
                     let x = floorToScreenPixels(CGFloat(index) * step)
                     let end = floorToScreenPixels(CGFloat(index + 1) * step)
-                    return CGRect(x: x, y: 0.0, width: end - x, height: height)
+                    frames.append(CGRect(x: x, y: 0.0, width: end - x, height: height))
                 }
                 itemsLayout = TabBarItemsLayout(size: CGSize(width: length, height: height), itemFrames: frames)
             }

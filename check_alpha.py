@@ -51,9 +51,10 @@ for scale: CGFloat in [2, 3] {
     func floorToScreenPixels(_ x: CGFloat) -> CGFloat { floor(x * scale) / scale }
     for availableLength: CGFloat in [320, 375, 390, 402, 430, 844] {
         for count in 2...6 {
-            let items = Array(0..<count)
+            let items: [Int] = Array(0..<count)
             for height: CGFloat in [44, 49] {
 """ + geometry + """
+                precondition(frames.count == count)
                 precondition(frames.first!.minX == 0 && abs(frames.last!.maxX - availableLength) < 0.001)
                 for frame in frames { precondition(frame.width >= 44 && frame.height >= 44) }
                 for i in 1..<count { precondition(abs(frames[i].minX - frames[i-1].maxX) < 0.001) }
@@ -87,7 +88,7 @@ with tempfile.TemporaryDirectory() as temp:
     file = Path(temp) / 'options.swift'
     file.write_text(options + """
 for mask in 0..<64 {
-    let bits = (0..<6).map { (mask & (1 << $0)) != 0 }
+    let bits: [Bool] = (0..<6).map { (bit: Int) -> Bool in (mask & (1 << bit)) != 0 }
     let value = Options(enabled: bits[0], tabs: bits[1], header: bits[2], pins: bits[3], input: bits[4], lists: bits[5])
     let actual = [value.tabs, value.header, value.pins, value.input, value.lists]
     precondition(actual == (bits[0] ? Array(bits.dropFirst()) : Array(repeating: false, count: 5)))
