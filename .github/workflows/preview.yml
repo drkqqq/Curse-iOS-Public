@@ -36,7 +36,10 @@ jobs:
             Ghostgram
             build-system/Make
             submodules/RMIntro
+            submodules/TabBarUI/Sources
             submodules/TelegramUI/Components/TabBarComponent/Sources
+            submodules/TelegramUI/Components/ChatTitleView/Sources
+            submodules/TelegramUI/Components/Chat/ChatTextInputActionButtonsNode/Sources
             submodules/TelegramUI/Sources
             submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources
             submodules/TelegramUI/Components/NavigationBarComponent/Sources
@@ -44,8 +47,8 @@ jobs:
         working-directory: src
         run: |
           set -eu
-          git ls-tree -r --name-only HEAD | grep -E '/[^/]*(TabBarController|TabBarNode|LiquidLens|ChatTitlePanel|ChatTitleView|ChatInputActionButtons|ChatTextInputActionButtons|ChatTextInputLayout)[^/]*\.swift$' | head -70
-          git grep -nE '"[^"]*(Ghost[Gg]ram|GHOSTGRAM)' -- submodules/TelegramUI/Sources | grep -vE 'https?:|org.ghostgram' | cut -c1-200 | head -40
+          git grep -nE 'TabBarComponent\(|TabBarControllerNode:|tabBarFrame =|tabBarComponentFrame|tabBarBottomInset' -- submodules/TabBarUI/Sources | cut -c1-195 | head -40
+          git grep -nE '"[^"]*(Ghost[Gg]ram|GHOSTGRAM)' -- Ghostgram/Features/Interface/Sources Ghostgram/GGSettingsUI/Sources | grep -vE 'https?:|org.ghostgram' | cut -c1-165 | head -30
           test -s ../brand/Curse.png
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py
@@ -55,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           swiftc --version
-          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
+          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' 'submodules/TabBarUI/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
           python3 ../brand/check_alpha.py
   ipa:
     needs: checks
