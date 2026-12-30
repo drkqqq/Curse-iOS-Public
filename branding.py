@@ -63,3 +63,22 @@ def apply(base, replace):
             subprocess.run(['sips', '-s', 'format', 'png', '-z', str(height), str(width),
                             str(art), '--out', str(icon)], check=True)
             assert icon.read_bytes()[16:24] == header[16:24]
+
+    # Keep stored IDs and the default icon name for upgrades. Hide upstream-only art.
+    about = 'GGSettingsUI/Sources/Screens/GGSettingsDataScreens.swift'
+    replace(about, 'return "Fuilex/GhostGram-v2"', 'return "drkqqq/Curse-iOS-Public"')
+    replace(about, 'let fileName = "ghostgram-settings-', 'let fileName = "curse-settings-')
+    app = ui + 'AppIcons/GGAppIconScreen.swift'
+    replace(app, 'return "Ghost"', 'return "Cursé"')
+    replace(app, 'return "Dark"', 'return "Cursé"')
+    replace(app, 'for category in GGAppIconScreens.Category.allCases {',
+            'for category in [GGAppIconScreens.Category.classic, .telegram] {')
+    delegate = Path('submodules/TelegramUI/Sources/AppDelegate.swift')
+    lines = delegate.read_text().splitlines(keepends=True)
+    obsolete = [line for line in lines if line.strip().startswith('PresentationAppIcon(name: "Ghost')
+                and 'isDefault: false' in line and 'imageName: "Ghostgram' in line]
+    assert len(obsolete) == 12
+    delegate.write_text(''.join(line for line in lines if line not in obsolete))
+    checker = 'GGSettingsUI/Sources/Screens/GGUpdateChecker.swift'
+    replace(checker, 'Fuilex/GhostGram-v2/releases/latest', 'drkqqq/Curse-iOS-Public/releases/latest', 2)
+    replace(checker, 'GhostGram v2', 'Cursé', 3)

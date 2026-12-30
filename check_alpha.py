@@ -38,3 +38,37 @@ with tempfile.TemporaryDirectory() as temp:
     file.write_text("import Foundation\nimport Dispatch\n" + counter + test)
     subprocess.run(["swiftc", "-swift-version", "5", str(file), "-o", temp + "/test"], check=True)
     subprocess.run([temp + "/test"], check=True)
+
+# Exercise the exact frame calculation used by TabBarComponent without depending on UIKit.
+tab = Path("submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift").read_text()
+assert 'self.liquidLensView.isHidden = classic' in tab
+assert 'isSelected: classic && isItemSelected' in tab
+geometry = tab[tab.index('let length = max(0.0, availableLength)'):tab.index('itemsLayout = TabBarItemsLayout(size: CGSize(width: length, height: height)')]
+geometry = geometry.replace('component.items', 'items')
+layout_test = """
+import Foundation
+for scale: CGFloat in [2, 3] {
+    func floorToScreenPixels(_ x: CGFloat) -> CGFloat { floor(x * scale) / scale }
+    for availableLength: CGFloat in [320, 375, 390, 402, 430, 844] {
+        for count in 2...6 {
+            let items = Array(0..<count)
+            for height: CGFloat in [44, 49] {
+""" + geometry + """
+                precondition(frames.first!.minX == 0 && abs(frames.last!.maxX - availableLength) < 0.001)
+                for frame in frames { precondition(frame.width >= 44 && frame.height >= 44) }
+                for i in 1..<count { precondition(abs(frames[i].minX - frames[i-1].maxX) < 0.001) }
+            }
+        }
+    }
+}
+print("120 classic tab layouts OK")
+"""
+with tempfile.TemporaryDirectory() as temp:
+    file = Path(temp) / "layout.swift"
+    file.write_text(layout_test)
+    subprocess.run(["swift", str(file)], check=True)
+for lang in ['ru','en','uk','ar']:
+    folder = root / 'Strings' / lang
+    for name in ['menu','interface']:
+        for key, value in json.loads((folder / (name+'.json')).read_text()).items():
+            assert 'ghostgram' not in value.lower(), (lang, key)

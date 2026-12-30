@@ -47,8 +47,6 @@ jobs:
         working-directory: src
         run: |
           set -eu
-          git grep -nE 'TabBarComponent\(|TabBarControllerNode:|tabBarFrame =|tabBarComponentFrame|tabBarBottomInset' -- submodules/TabBarUI/Sources | cut -c1-195 | head -40
-          git grep -nE '"[^"]*(Ghost[Gg]ram|GHOSTGRAM)' -- Ghostgram/Features/Interface/Sources Ghostgram/GGSettingsUI/Sources | grep -vE 'https?:|org.ghostgram' | cut -c1-165 | head -30
           test -s ../brand/Curse.png
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py

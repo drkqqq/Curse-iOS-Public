@@ -147,7 +147,10 @@ for lang in ['en','ru','ar','uk']:
             if key=="sideloadPush.test.scheduled":
                 v=scheduled[lang]
             elif key=='menu.about.licenseFooter':
-                v=v.replace('Ghostgram','Cursé',1)
+                v={'ru':'Cursé · GNU GPL v2. Авторы и исходные проекты указаны в документации репозитория.',
+                   'en':'Cursé · GNU GPL v2. See the repository documentation for credits and upstream sources.',
+                   'uk':'Cursé · GNU GPL v2. Автори та вихідні проєкти вказані в документації репозиторію.',
+                   'ar':'Cursé · GNU GPL v2. راجع وثائق المستودع لمعرفة المؤلفين والمشاريع الأصلية.'}[lang]
             elif key=='menu.root.version':
                 v='0.2.0 Alpha · {version}'
             elif key=='menu.about.sourceCode':
