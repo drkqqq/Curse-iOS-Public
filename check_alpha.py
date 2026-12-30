@@ -1,4 +1,4 @@
-"""Run from the root of the patched source tree on Linux."""
+"""Run from the root of the patched source tree on Linux and macOS."""
 from pathlib import Path
 import json
 import subprocess
@@ -45,8 +45,12 @@ assert 'self.liquidLensView.isHidden = classic' in tab
 assert 'isSelected: classic && isItemSelected' in tab
 geometry = tab[tab.index('let length = max(0.0, availableLength)'):tab.index('itemsLayout = TabBarItemsLayout(size: CGSize(width: length, height: height)')]
 geometry = geometry.replace('component.items', 'items')
-layout_test = """
-import Foundation
+graphics_imports = """import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+"""
+layout_test = graphics_imports + """
 for scale: CGFloat in [2, 3] {
     func floorToScreenPixels(_ x: CGFloat) -> CGFloat { floor(x * scale) / scale }
     for availableLength: CGFloat in [320, 375, 390, 402, 430, 844] {
@@ -127,7 +131,7 @@ print("Pulse clock and compact density OK")
 """
 with tempfile.TemporaryDirectory() as temp:
     file = Path(temp)/'personal.swift'
-    file.write_text('import Foundation\n' + clock + test)
+    file.write_text(graphics_imports + clock + test)
     subprocess.run(['swift', str(file)], check=True)
 for lang in ['ru','en','uk','ar']:
     data = json.loads((root/'Strings'/lang/'appearance.json').read_text())
