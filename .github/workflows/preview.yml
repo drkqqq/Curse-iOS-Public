@@ -1,11 +1,11 @@
-name: Cursé · Public preview
+name: Cursé · Public Alpha
 'on':
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
       build_ipa:
-        description: Build a preview IPA after Linux checks (no Telegram login)
+        description: Build public IPA (enter your API parameters on iPhone)
         type: boolean
         default: false
       disk_cache:
@@ -44,6 +44,7 @@ jobs:
           test -s ../brand/Curse.png
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py
+          python3 ../brand/local_api.py
           python3 Ghostgram/Strings/check.py --no-upstream --allow-unused
       - name: Parse modified Swift and test Pulse counters
         working-directory: src
@@ -52,9 +53,10 @@ jobs:
           swiftc --version
           git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
           python3 ../brand/check_alpha.py
+          python3 ../brand/test_local_api.py
   ipa:
     needs: checks
-    if: github.event_name == 'workflow_dispatch' && inputs.build_ipa && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.build_ipa) || (github.event_name == 'push' && github.event.before == 'ca15f943e9498bd6ab872d40819dd548743d66aa'))
     runs-on: xcode-27
     timeout-minutes: 110
     steps:
@@ -72,6 +74,7 @@ jobs:
           sudo xcode-select -s "$dev/Contents/Developer"
           xcodebuild -version | grep -Fx 'Xcode 27.1'
           xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos swiftc -typecheck -swift-version 5 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios15.0 brand/LocalAPI.swift
           df -h .
       - uses: actions/checkout@v4
         with:
@@ -139,6 +142,7 @@ jobs:
           set -eu
           test "$(git rev-parse HEAD)" = e7c392aa3d76150a176fdead882ed786c1136bff
           python3 ../brand/curse.py
+          python3 ../brand/local_api.py
           python3 Ghostgram/Strings/check.py --no-upstream --allow-unused
           tile=Ghostgram/GGSettingsUI/Assets/GGSettingsUI.xcassets/GGSettingsUI/SettingsTile.imageset
           for spec in 29:1 58:2 87:3; do
@@ -185,7 +189,7 @@ jobs:
           path: ~/curse-deps
           key: curse-repo-arm64-27.1-e7c392aa-v1
       - name: Restore compiled outputs
-        if: inputs.disk_cache
+        if: (github.event_name == 'push' || inputs.disk_cache)
         id: compiled
         uses: actions/cache/restore@v4
         continue-on-error: true
@@ -228,7 +232,7 @@ jobs:
           mkdir -p build-output/ipa "$HOME/curse-deps"
           printf '\nbuild --repository_cache=%s/curse-deps\n' "$HOME" >> .bazelrc
           cache_args=()
-          if [[ "${{ inputs.disk_cache }}" == true && $(df -Pk . | awk 'END {print $4}') -gt 26214400 ]]; then
+          if [[ "${{ (github.event_name == 'push' || inputs.disk_cache) }}" == true && $(df -Pk . | awk 'END {print $4}') -gt 26214400 ]]; then
             cache_args+=("--cacheDir=$HOME/curse-objects")
             echo 'build --experimental_disk_cache_gc_max_size=3G --experimental_disk_cache_gc_idle_delay=2s' >> .bazelrc
             echo "Compiled cache enabled. Restored key: ${{ steps.compiled.outputs.cache-matched-key }}" >> "$GITHUB_STEP_SUMMARY"
@@ -289,6 +293,7 @@ jobs:
             --buildNumber="${{ github.run_number }}"
           cp bazel-bin/Telegram/Telegram.ipa build-output/ipa/Curse-Alpha.ipa
           test -s build-output/ipa/Curse-Alpha.ipa
+          python3 ../brand/local_api.py build-output/ipa/Curse-Alpha.ipa
 
       - name: Validate IPA
         working-directory: src/build-output/ipa
@@ -300,6 +305,8 @@ jobs:
               assert not any('/GGXrayCore.framework/' in n for n in z.namelist()), 'Unexpected Xray framework'
               assert not any(n.endswith('/ghostgram-configuration.json') for n in z.namelist())
               main, = [n for n in z.namelist() if re.fullmatch(r'Payload/[^/]+[.]app/Info.plist',n)]
+              settings = plistlib.loads(z.read(main[:-len("Info.plist")] + "Settings.bundle/Root.plist"))
+              assert settings["PreferenceSpecifiers"][1]["Key"] == "CurseChangeAPI"
               info = plistlib.loads(z.read(main))
               print(info.get('CFBundleDisplayName'), info.get('CFBundleIdentifier'))
               assert info['CFBundleDisplayName'] == 'Cursé'
@@ -318,7 +325,7 @@ jobs:
 
 
       - name: Check cache size before upload
-        if: inputs.disk_cache && steps.compiled.outputs.cache-hit != 'true'
+        if: (github.event_name == 'push' || inputs.disk_cache) && steps.compiled.outputs.cache-hit != 'true'
         id: size
         continue-on-error: true
         run: |
