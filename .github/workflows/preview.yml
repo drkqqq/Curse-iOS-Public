@@ -36,14 +36,7 @@ jobs:
             Ghostgram
             build-system/Make
             submodules/RMIntro
-            submodules/Display/Source
-            submodules/TabBarUI/Sources
-            submodules/TelegramUI/Components/TabBarComponent/Sources
-            submodules/TelegramUI/Components/ChatTitleView/Sources
-            submodules/TelegramUI/Components/Chat/ChatTextInputActionButtonsNode/Sources
             submodules/TelegramUI/Sources
-            submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources
-            submodules/TelegramUI/Components/NavigationBarComponent/Sources
       - name: Apply patches and check translations
         working-directory: src
         run: |
@@ -57,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           swiftc --version
-          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' 'submodules/TabBarUI/*.swift' 'submodules/Display/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
+          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
           python3 ../brand/check_alpha.py
   ipa:
     needs: checks
@@ -315,7 +308,7 @@ jobs:
           shasum -a 256 Curse-Alpha.ipa | tee SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Curse-0.3.0-Alpha
+          name: Curse-0.3.1-Alpha
           path: |
             src/build-output/ipa/Curse-Alpha.ipa
             src/build-output/ipa/SHA256.txt

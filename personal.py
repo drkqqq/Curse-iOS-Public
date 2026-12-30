@@ -1,6 +1,5 @@
-"""Cursé 0.3.0 • shared settings, native editors, favourites and Pulse."""
+"""Cursé 0.3.1 • shared settings, native editors, favourites and Pulse."""
 import json
-from pathlib import Path
 
 labels = {
  'title': ['Персонализация', 'Personalization', 'Персоналізація', 'التخصيص'],
@@ -39,7 +38,7 @@ def apply(base, replace):
 enum CurseHome {
     static let home = GGMenuTabID("curse.personal")
     static let destinations: [GGMenuTabID] = [
-        GGMenuTabID("appearance.classic"), .appearanceThemeBackground, .appearancePanels,
+        .appearanceThemeBackground, .appearancePanels,
         .appearanceChatList, .appearanceIslandBadge, .appearanceProfileSettings,
         .moreSideloadPush, .moreFakeGifts
     ]
@@ -110,9 +109,7 @@ public enum CursePalette {
                     navigationBar: rootController.navigationBar.withUpdated(buttonColor: silver, accentTextColor: silver)
                 )
             }''')
-    nav = Path('submodules/Display/Source/NavigationBar.swift')
-    nav.write_text(nav.read_text().replace('public enum CurseClassic {','''public enum CurseClassic {
-    public static var darkPanel: CGFloat { return CursePalette.black.value ? 0.0 : 0.11 }'''))
+
 def interface(base, replace):
     folder = 'Features/Interface/Sources/'
     settings = folder+'Settings/InterfaceSettings.swift'
@@ -134,8 +131,6 @@ def interface(base, replace):
         GGMenuRegistry.register(GGMenuRow(id: "curse.personal.black", section: personal, order: 10,
             title: { "Cursé Black" }, subtitle: { GGStrings.Appearance.Personal.black },
             kind: .toggle(.global(CursePalette.black))))
-        GGMenuRegistry.register(GGMenuRow(id: "curse.personal.classic", section: personal, order: 20,
-            title: { GGStrings.Appearance.Classic.title }, kind: .action({ $0.open(tab: GGMenuTabID("appearance.classic")) })))
         GGMenuRegistry.register(GGMenuRow(id: "curse.personal.tabs", section: personal, order: 30,
             title: { GGStrings.Appearance.Personal.tabs }, subtitle: { GGStrings.Interface.Menu.tabOrganizerInfo },
             kind: .action({ $0.push(GGTabBarScreens.makeOrganizer(context: $0.context)) })))

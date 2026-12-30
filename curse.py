@@ -1,10 +1,8 @@
-"""Cursé 0.3.0 Alpha. Apply only to a fresh checkout of GhostGram v2 build 20021."""
+"""Cursé 0.3.1 Alpha. Apply only to a fresh checkout of GhostGram v2 build 20021."""
 import json
 import labs
 import branding
-import classic
 import personal
-import switches
 from pathlib import Path
 import re
 import subprocess
@@ -91,10 +89,6 @@ for path in [base/m,base/module]:
 assert 'sideloadPush.testLocal' in mp.read_text()
 assert '("sideloadPush.localKeepAlive", default: false)' in (base/p).read_text()
 
-# Keep native list controls readable when glass is turned off.
-for file in ['GGMenuEntries.swift','GGChoiceListScreen.swift','GGSettingsDataScreens.swift']:
-    p = base / ui / 'Screens' / file
-    p.write_text(p.read_text().replace('systemStyle: .glass', 'systemStyle: CurseClassic.active.lists ? .legacy : .glass'))
 replace(push+'GGNotificationAvatarScreen.swift','self.previewTitleLabel.text = "Ghostgram"','self.previewTitleLabel.text = "Cursé"')
 replace('Features/Interface/Sources/AppIcons/GGAppIconScreen.swift','?? "Ghostgram"','?? "Cursé"')
 replace('Features/Interface/Sources/Menu/InterfaceMenu.swift','"GhostGram"','"Cursé"',2)
@@ -149,7 +143,7 @@ for lang in ['en','ru','ar','uk']:
                    'uk':'Cursé · GNU GPL v2. Автори та вихідні проєкти вказані в документації репозиторію.',
                    'ar':'Cursé · GNU GPL v2. راجع وثائق المستودع لمعرفة المؤلفين والمشاريع الأصلية.'}[lang]
             elif key=='menu.root.version':
-                v='0.3.0 Alpha · {version}'
+                v='0.3.1 Alpha · {version}'
             elif key=='menu.about.sourceCode':
                 pass
             elif 'https://' not in v and '@' not in v:
@@ -158,9 +152,7 @@ for lang in ['en','ru','ar','uk']:
         path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
     assert set(overrides)<=seen, set(overrides)-seen
 branding.apply(base, replace)
-switches.apply(base, replace)
-classic.apply()
 labs.apply(base, replace, section)
 personal.apply(base, replace)
 subprocess.run([sys.executable,'Ghostgram/Strings/generate.py'],check=True)
-print('Cursé 0.3.0 Alpha settings applied')
+print('Cursé 0.3.1 Alpha settings applied')

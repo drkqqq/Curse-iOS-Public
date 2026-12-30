@@ -39,67 +39,26 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(["swiftc", "-swift-version", "5", str(file), "-o", temp + "/test"], check=True)
     subprocess.run([temp + "/test"], check=True)
 
-# Exercise the exact frame calculation used by TabBarComponent without depending on UIKit.
-tab = Path("submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift").read_text()
-assert 'self.liquidLensView.isHidden = classic' in tab
-assert 'isSelected: classic && isItemSelected' in tab
-geometry = tab[tab.index('let length = max(0.0, availableLength)'):tab.index('itemsLayout = TabBarItemsLayout(size: CGSize(width: length, height: height)')]
-geometry = geometry.replace('component.items', 'items')
 graphics_imports = """import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
 """
-layout_test = graphics_imports + """
-for scale: CGFloat in [2, 3] {
-    func floorToScreenPixels(_ x: CGFloat) -> CGFloat { floor(x * scale) / scale }
-    for availableLength: CGFloat in [320, 375, 390, 402, 430, 844] {
-        for count in 2...6 {
-            let items: [Int] = Array(0..<count)
-            for height: CGFloat in [44, 49] {
-""" + geometry + """
-                precondition(frames.count == count)
-                precondition(frames.first!.minX == 0 && abs(frames.last!.maxX - availableLength) < 0.001)
-                for frame in frames { precondition(frame.width >= 44 && frame.height >= 44) }
-                for i in 1..<count { precondition(abs(frames[i].minX - frames[i-1].maxX) < 0.001) }
-            }
-        }
-    }
-}
-print("120 classic tab layouts OK")
-"""
-with tempfile.TemporaryDirectory() as temp:
-    file = Path(temp) / "layout.swift"
-    file.write_text(layout_test)
-    subprocess.run(["swift", str(file)], check=True)
 for lang in ['ru','en','uk','ar']:
     folder = root / 'Strings' / lang
     for name in ['menu','interface']:
         for key, value in json.loads((folder / (name+'.json')).read_text()).items():
             assert 'ghostgram' not in value.lower(), (lang, key)
 
-# Exercise the exact launch mask without UIKit or a live settings store.
-display = Path('submodules/Display/Source/NavigationBar.swift').read_text()
-menu = (root / 'Features/Appearance/Sources/Menu/GGAppearanceMenu.swift').read_text()
-for key in ('enabled', 'tabs', 'header', 'pins', 'input', 'lists'):
-    assert menu.count(f'.toggle(.global(CurseClassic.{key}Setting))') == 1
-    assert f'{key}: {key}Setting.value' in display
-    assert f'("appearance.classic.{key}", default: true, flags: [.requiresRestart])' in display
-assert menu.count('isVisible: { _ in CurseClassic.enabledSetting.value }') == 5
-options = display.split('public enum CurseClassic {', 1)[1]
-options = options[options.index('public struct Options'):options.index('public static let active')]
-with tempfile.TemporaryDirectory() as temp:
-    file = Path(temp) / 'options.swift'
-    file.write_text(options + """
-for mask in 0..<64 {
-    let bits: [Bool] = (0..<6).map { (bit: Int) -> Bool in (mask & (1 << bit)) != 0 }
-    let value = Options(enabled: bits[0], tabs: bits[1], header: bits[2], pins: bits[3], input: bits[4], lists: bits[5])
-    let actual = [value.tabs, value.header, value.pins, value.input, value.lists]
-    precondition(actual == (bits[0] ? Array(bits.dropFirst()) : Array(repeating: false, count: 5)))
-}
-print("64 classic interface combinations OK")
-""")
-    subprocess.run(['swift', str(file)], check=True)
+# A saved preference from 0.3.0 must not register the removed UI or a stale shortcut.
+for path in root.rglob('*.swift'):
+    text = path.read_text(errors='replace')
+    for key in ('CurseClassic', 'appearance.classic.', 'curse.personal.classic', 'GGStrings.Appearance.Classic.'):
+        assert key not in text, (path, key)
+for lang in ['ru','en','uk','ar']:
+    assert not any(key.startswith('appearance.classic.') for key in json.loads((root/'Strings'/lang/'appearance.json').read_text()))
+assert 'CursePalette.black' in (root/'Features/Appearance/Settings/Sources/GGAppearanceSnapshot.swift').read_text()
+print("Native UI and Cursé Black checks OK")
 
 # Simulate a background run, interruption, repeated start, reset and resumption.
 keep = (root/'Features/SideloadPush/Sources/GGBackgroundKeepAlive.swift').read_text()
