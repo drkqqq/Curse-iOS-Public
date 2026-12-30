@@ -56,7 +56,7 @@ jobs:
           python3 ../brand/test_local_api.py
   ipa:
     needs: checks
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.build_ipa) || (github.event_name == 'push' && github.event.before == 'ca15f943e9498bd6ab872d40819dd548743d66aa'))
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ipa && github.ref == 'refs/heads/main'
     runs-on: xcode-27
     timeout-minutes: 110
     steps:
@@ -189,7 +189,7 @@ jobs:
           path: ~/curse-deps
           key: curse-repo-arm64-27.1-e7c392aa-v1
       - name: Restore compiled outputs
-        if: (github.event_name == 'push' || inputs.disk_cache)
+        if: inputs.disk_cache
         id: compiled
         uses: actions/cache/restore@v4
         continue-on-error: true
@@ -232,7 +232,7 @@ jobs:
           mkdir -p build-output/ipa "$HOME/curse-deps"
           printf '\nbuild --repository_cache=%s/curse-deps\n' "$HOME" >> .bazelrc
           cache_args=()
-          if [[ "${{ (github.event_name == 'push' || inputs.disk_cache) }}" == true && $(df -Pk . | awk 'END {print $4}') -gt 26214400 ]]; then
+          if [[ "${{ inputs.disk_cache }}" == true && $(df -Pk . | awk 'END {print $4}') -gt 26214400 ]]; then
             cache_args+=("--cacheDir=$HOME/curse-objects")
             echo 'build --experimental_disk_cache_gc_max_size=3G --experimental_disk_cache_gc_idle_delay=2s' >> .bazelrc
             echo "Compiled cache enabled. Restored key: ${{ steps.compiled.outputs.cache-matched-key }}" >> "$GITHUB_STEP_SUMMARY"
@@ -325,7 +325,7 @@ jobs:
 
 
       - name: Check cache size before upload
-        if: (github.event_name == 'push' || inputs.disk_cache) && steps.compiled.outputs.cache-hit != 'true'
+        if: inputs.disk_cache && steps.compiled.outputs.cache-hit != 'true'
         id: size
         continue-on-error: true
         run: |
