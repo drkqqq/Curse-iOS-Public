@@ -3,6 +3,7 @@ import json
 import labs
 import branding
 import classic
+import switches
 from pathlib import Path
 import re
 import subprocess
@@ -55,11 +56,6 @@ section(icons, '    if let image = UIImage(bundleImageName: ggHeaderGhostName)',
 section(icons,'    case .ghost:\n        if let image', '\n    }\n    guard let tinted', '''    case .ghost:
         tinted = UIImage(systemName: "c.circle")?.withTintColor(color, renderingMode: .alwaysOriginal)''')
 
-# Opaque Telegram panels where supported. The user can restore the system style.
-ap = 'Features/Appearance/Settings/Sources/GGAppearanceSettings.swift'
-for k, old, new in [('kind','GGGlassKind.system.rawValue','GGGlassKind.telegram.rawValue'),
-                    ('followSystem','true','false'),('transparency','50.0','0.0'),('interactive','true','false')]:
-    setting(ap, 'appearance.liquidGlass.'+k, old, new)
 section('Features/Appearance/Sources/Menu/GGAppearanceMenu.swift','        // Dedicated flexible Local Premium section', '        GGMenuRegistry.register(section: GGMenuSectionDescriptor(id: GGAppearanceMenu.profileInfo,')
 # Keep bundled library notices. Do not initialize the proxy engine, storefront or remote services.
 vpn = 'Features/Vless/Sources/GGVlessModule.swift'
@@ -97,7 +93,7 @@ assert '("sideloadPush.localKeepAlive", default: false)' in (base/p).read_text()
 # Keep native list controls readable when glass is turned off.
 for file in ['GGMenuEntries.swift','GGChoiceListScreen.swift','GGSettingsDataScreens.swift']:
     p = base / ui / 'Screens' / file
-    p.write_text(p.read_text().replace('systemStyle: .glass', 'systemStyle: .legacy'))
+    p.write_text(p.read_text().replace('systemStyle: .glass', 'systemStyle: CurseClassic.active.lists ? .legacy : .glass'))
 replace(push+'GGNotificationAvatarScreen.swift','self.previewTitleLabel.text = "Ghostgram"','self.previewTitleLabel.text = "Cursé"')
 replace('Features/Interface/Sources/AppIcons/GGAppIconScreen.swift','?? "Ghostgram"','?? "Cursé"')
 replace('Features/Interface/Sources/Menu/InterfaceMenu.swift','"GhostGram"','"Cursé"',2)
@@ -161,6 +157,7 @@ for lang in ['en','ru','ar','uk']:
         path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
     assert set(overrides)<=seen, set(overrides)-seen
 branding.apply(base, replace)
+switches.apply(base, replace)
 classic.apply()
 labs.apply(base, replace, section)
 subprocess.run([sys.executable,'Ghostgram/Strings/generate.py'],check=True)

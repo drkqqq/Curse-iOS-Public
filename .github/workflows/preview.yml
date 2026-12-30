@@ -36,6 +36,7 @@ jobs:
             Ghostgram
             build-system/Make
             submodules/RMIntro
+            submodules/Display/Source
             submodules/TabBarUI/Sources
             submodules/TelegramUI/Components/TabBarComponent/Sources
             submodules/TelegramUI/Components/ChatTitleView/Sources
@@ -56,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           swiftc --version
-          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' 'submodules/TabBarUI/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
+          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' 'submodules/TabBarUI/*.swift' 'submodules/Display/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
           python3 ../brand/check_alpha.py
   ipa:
     needs: checks

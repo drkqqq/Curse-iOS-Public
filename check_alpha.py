@@ -72,3 +72,26 @@ for lang in ['ru','en','uk','ar']:
     for name in ['menu','interface']:
         for key, value in json.loads((folder / (name+'.json')).read_text()).items():
             assert 'ghostgram' not in value.lower(), (lang, key)
+
+# Exercise the exact launch mask without UIKit or a live settings store.
+display = Path('submodules/Display/Source/NavigationBar.swift').read_text()
+menu = (root / 'Features/Appearance/Sources/Menu/GGAppearanceMenu.swift').read_text()
+for key in ('enabled', 'tabs', 'header', 'pins', 'input', 'lists'):
+    assert menu.count(f'.toggle(.global(CurseClassic.{key}Setting))') == 1
+    assert f'{key}: {key}Setting.value' in display
+    assert f'("appearance.classic.{key}", default: true, flags: [.requiresRestart])' in display
+assert menu.count('isVisible: { _ in CurseClassic.enabledSetting.value }') == 5
+options = display.split('public enum CurseClassic {', 1)[1]
+options = options[options.index('public struct Options'):options.index('public static let active')]
+with tempfile.TemporaryDirectory() as temp:
+    file = Path(temp) / 'options.swift'
+    file.write_text(options + """
+for mask in 0..<64 {
+    let bits = (0..<6).map { (mask & (1 << $0)) != 0 }
+    let value = Options(enabled: bits[0], tabs: bits[1], header: bits[2], pins: bits[3], input: bits[4], lists: bits[5])
+    let actual = [value.tabs, value.header, value.pins, value.input, value.lists]
+    precondition(actual == (bits[0] ? Array(bits.dropFirst()) : Array(repeating: false, count: 5)))
+}
+print("64 classic interface combinations OK")
+""")
+    subprocess.run(['swift', str(file)], check=True)
