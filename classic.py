@@ -25,7 +25,7 @@ def apply():
     change(nav, 'func update(component: NavigationBarComponent,', lambda line: line + """
             if CurseClassic.active.header {
                 self.backgroundColor = component.theme.glassTintColor == nil
-                    ? (component.theme.overallDarkAppearance ? UIColor(white: 0.11, alpha: 1.0) : UIColor(white: 0.96, alpha: 1.0))
+                    ? (component.theme.overallDarkAppearance ? UIColor(white: CurseClassic.darkPanel, alpha: 1.0) : UIColor(white: 0.96, alpha: 1.0))
                     : UIColor.clear
             }""")
     for prefix in ['leftButtonsBackgroundContainer.update(size:', 'background.update(size: frame.size,', 'backBackgroundContainer.update(size: backFrame.size,']:
@@ -34,7 +34,7 @@ def apply():
     change(chat, 'transition.updateFrame(node: self.inputPanelBackgroundNode,', lambda line: line + """
         if CurseClassic.active.input {
             self.inputPanelBackgroundNode.backgroundColor = self.chatPresentationInterfaceState.theme.overallDarkAppearance
-                ? UIColor(white: 0.11, alpha: 1.0) : UIColor(white: 0.96, alpha: 1.0)
+                ? UIColor(white: CurseClassic.darkPanel, alpha: 1.0) : UIColor(white: 0.96, alpha: 1.0)
         }""")
     change(field, 'self.attachmentButtonBackground.update(size:', flat)
     change(field, 'self.textInputContainerBackgroundView.update(size:', lambda line: line.replace(
@@ -92,7 +92,7 @@ def apply():
             self.classicPanel.isHidden = !classic
             if classic {
                 let dark = component.theme.overallDarkAppearance
-                self.classicPanel.backgroundColor = UIColor(white: dark ? 0.11 : 0.96, alpha: 1)
+                self.classicPanel.backgroundColor = UIColor(white: dark ? CurseClassic.darkPanel : 0.96, alpha: 1)
                 self.classicSeparator.backgroundColor = UIColor(white: dark ? 1 : 0, alpha: 0.2)
                 let bottom = min(60.0, max(0.0, component.outerInsets.bottom))
                 self.classicPanel.frame = CGRect(x: 0, y: 0, width: size.width, height: size.height + bottom)
@@ -105,7 +105,7 @@ def apply():
     pin = root / 'Sources/ChatPinnedMessageTitlePanelNode.swift'
     swap(pin, 'let panelHeight: CGFloat = 50.0', '''let panelHeight: CGFloat = CurseClassic.active.pins ? 44.0 : 50.0
         if CurseClassic.active.pins {
-            self.backgroundColor = UIColor(white: interfaceState.theme.overallDarkAppearance ? 0.11 : 0.96, alpha: 1.0)
+            self.backgroundColor = UIColor(white: interfaceState.theme.overallDarkAppearance ? CurseClassic.darkPanel : 0.96, alpha: 1.0)
         }''')
     swap(pin, 'contentLeftInset: CGFloat = leftInset + 18.0', 'contentLeftInset: CGFloat = leftInset + (CurseClassic.active.pins ? 10.0 : 18.0)', 2)
     swap(pin, 'textLineInset: CGFloat = 10.0', 'textLineInset: CGFloat = (CurseClassic.active.pins ? 9.0 : 10.0)', 2)

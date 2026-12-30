@@ -140,7 +140,7 @@ jobs:
               print(f"Renewed {os.path.basename(path)} -> ExpirationDate {verify_plist['ExpirationDate']}")
           PY
 
-      - name: Apply Cursé 0.2 settings and verify localization
+      - name: Apply Cursé 0.3 settings and verify localization
         working-directory: src
         run: |
           set -eu
@@ -315,7 +315,7 @@ jobs:
           shasum -a 256 Curse-Alpha.ipa | tee SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Curse-0.2.0-Alpha
+          name: Curse-0.3.0-Alpha
           path: |
             src/build-output/ipa/Curse-Alpha.ipa
             src/build-output/ipa/SHA256.txt

@@ -95,3 +95,41 @@ for mask in 0..<64 {
 print("64 classic interface combinations OK")
 """)
     subprocess.run(['swift', str(file)], check=True)
+
+# Simulate a background run, interruption, repeated start, reset and resumption.
+keep = (root/'Features/SideloadPush/Sources/GGBackgroundKeepAlive.swift').read_text()
+clock = keep[keep.index('struct CursePulseClock {'):]
+snap = (root/'Features/Interface/Sources/Core/InterfaceSnapshots.swift').read_text()
+scale = snap[snap.index('let reduction = CGFloat'):snap.index('        let previewLines = Int(InterfaceSettings.previewLines.value)')]
+scale = scale.split('        }', 1)[0].replace('InterfaceSettings.density.value', 'setting')
+test = """
+var c = CursePulseClock()
+c.start(10)
+c.start(15)
+c.pause(25, interrupted: true)
+c.pause(30, interrupted: true)
+precondition(c.read(40) == (15, 1))
+c.start(50)
+precondition(c.read(55, reset: true) == (20, 1))
+precondition(c.read(58) == (3, 0))
+c.pause(60)
+precondition(c.read(80) == (5, 0))
+for setting in [-1.0, 5, 16, 25, 100] {
+    var rowScale: CGFloat = 1.0
+    var avatarScale: CGFloat = 1.0
+""" + scale + """
+    precondition(rowScale >= 0.75 && rowScale <= 0.95)
+    precondition(avatarScale >= 0.70 && avatarScale <= 0.92)
+    if setting == 16 { precondition(abs(rowScale - 0.84) < 0.001 && abs(avatarScale - 0.8) < 0.001) }
+}
+print("Pulse clock and compact density OK")
+"""
+with tempfile.TemporaryDirectory() as temp:
+    file = Path(temp)/'personal.swift'
+    file.write_text('import Foundation\n' + clock + test)
+    subprocess.run(['swift', str(file)], check=True)
+for lang in ['ru','en','uk','ar']:
+    data = json.loads((root/'Strings'/lang/'appearance.json').read_text())
+    assert len([k for k in data if k.startswith('appearance.personal.') and data[k]]) == 19
+assert 'CurseHome.register()' in (root/'GGSettingsUI/Sources/Model/GGMenuSkeleton.swift').read_text()
+assert 'CurseHome.links.compactMap' in (root/'GGSettingsUI/Sources/Screens/GGMenuScreen.swift').read_text()

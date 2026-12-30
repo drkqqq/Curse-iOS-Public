@@ -1,8 +1,9 @@
-"""Cursé 0.2.0 Alpha. Apply only to a fresh checkout of GhostGram v2 build 20021."""
+"""Cursé 0.3.0 Alpha. Apply only to a fresh checkout of GhostGram v2 build 20021."""
 import json
 import labs
 import branding
 import classic
+import personal
 import switches
 from pathlib import Path
 import re
@@ -148,7 +149,7 @@ for lang in ['en','ru','ar','uk']:
                    'uk':'Cursé · GNU GPL v2. Автори та вихідні проєкти вказані в документації репозиторію.',
                    'ar':'Cursé · GNU GPL v2. راجع وثائق المستودع لمعرفة المؤلفين والمشاريع الأصلية.'}[lang]
             elif key=='menu.root.version':
-                v='0.2.0 Alpha · {version}'
+                v='0.3.0 Alpha · {version}'
             elif key=='menu.about.sourceCode':
                 pass
             elif 'https://' not in v and '@' not in v:
@@ -160,5 +161,6 @@ branding.apply(base, replace)
 switches.apply(base, replace)
 classic.apply()
 labs.apply(base, replace, section)
+personal.apply(base, replace)
 subprocess.run([sys.executable,'Ghostgram/Strings/generate.py'],check=True)
-print('Cursé 0.2.0 Alpha settings applied')
+print('Cursé 0.3.0 Alpha settings applied')
