@@ -35,10 +35,14 @@ jobs:
           sparse-checkout: |
             Ghostgram
             build-system/Make
+            submodules/RMIntro
+            submodules/AuthorizationUI
       - name: Apply patches and check translations
         working-directory: src
         run: |
           set -eu
+          git ls-tree -r --name-only HEAD | grep -Ei 'RMIntro/.*[.]m$|/ChatTextInputPanelNode.swift$|/ChatControllerNode.swift$|/TabBarControllerImpl.swift$|/NavigationBarImpl.swift$|/GlassBackgroundComponent.swift$|/Ghost[^/]*[.](imageset|png)' | head -90
+          git grep -inE 'ghost|logoImage' -- 'submodules/RMIntro/*.m' 'submodules/AuthorizationUI/*.swift' | head -50
           test -s ../brand/Curse.png
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py

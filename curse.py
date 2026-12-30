@@ -1,6 +1,7 @@
 """Cursé 0.2.0 Alpha. Apply only to a fresh checkout of GhostGram v2 build 20021."""
 import json
 import labs
+import branding
 from pathlib import Path
 import re
 import subprocess
@@ -155,6 +156,7 @@ for lang in ['en','ru','ar','uk']:
             data[key]=overrides.get(key,v)
         path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
     assert set(overrides)<=seen, set(overrides)-seen
+branding.apply(base, replace)
 labs.apply(base, replace, section)
 subprocess.run([sys.executable,'Ghostgram/Strings/generate.py'],check=True)
 print('Cursé 0.2.0 Alpha settings applied')
