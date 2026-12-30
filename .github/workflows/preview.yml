@@ -43,6 +43,13 @@ jobs:
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py
           python3 Ghostgram/Strings/check.py --no-upstream --allow-unused
+      - name: Parse modified Swift and test Pulse counters
+        working-directory: src
+        run: |
+          set -euo pipefail
+          swiftc --version
+          git diff --name-only -z -- 'Ghostgram/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
+          python3 ../brand/check_alpha.py
   ipa:
     needs: checks
     if: github.event_name == 'workflow_dispatch' && inputs.build_ipa && github.ref == 'refs/heads/main'

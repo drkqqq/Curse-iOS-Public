@@ -1,5 +1,6 @@
 """Cursé 0.2.0 Alpha. Apply only to a fresh checkout of GhostGram v2 build 20021."""
 import json
+import labs
 from pathlib import Path
 import re
 import subprocess
@@ -36,7 +37,7 @@ about = ui + "Screens/GGSettingsDataScreens.swift"
 section(about, '    let _ = GGUpdateChecker.autoCheckEnabled', '    GGMenuRegistry.register(GGMenuRow(\n        id: "menu.about.version"')
 section(about, '    GGMenuRegistry.register(GGMenuRow(\n        id: "menu.about.checkUpdates"', '    GGMenuRegistry.register(GGMenuRow(\n        id: "menu.about.source"')
 replace(about, 'private let ggPrivacyPolicyUrl = "https://gconnect.cc/privacy"', '')
-replace(about, 'https://github.com/Fuilex/GhostGram-v2"', 'https://github.com/Fuilex/GhostGram-v2/tree/e7c392aa3d76150a176fdead882ed786c1136bff"')
+replace(about, 'https://github.com/Fuilex/GhostGram-v2"', 'https://github.com/drkqqq/Curse-iOS-Public"')
 setting(ui+'Screens/GGUpdateChecker.swift','about.autoCheckUpdates','true','false')
 setting('GGCore/Sources/Strings/GGLocalization.swift','core.language','""','"ru"')
 icons = ui+"Style/GGMenuIcons.swift"
@@ -62,15 +63,12 @@ section('Features/Appearance/Sources/Menu/GGAppearanceMenu.swift','        // De
 vpn = 'Features/Vless/Sources/GGVlessModule.swift'
 replace(vpn,'        GGVlessModule.registerMenu()', '')
 section(vpn,'        GGLifecycleHooks.rootControllersDidLoad.register', '\n    }\n\n    private static func registerMenu')
-profile = 'Features/ProfileExport/Sources/GGProfileExportModule.swift'
-section(profile, '        GGFakeGiftsLegacy.registerMigrations()', '        // «Локальный премиум»')
 setting('Features/ProfileExport/Sources/NickBadge/GGNickBadgeService.swift','nickBadge.isEnabled','true','false')
 setting('Features/RegDate/Sources/Settings/GGRegDateSettings.swift','regDate.show','true','false')
 for module in ['GGRegDate','GGTikTok','GGCameraMasks']:
     replace('Features/Sources/GGFeatures.swift','        '+module+'Module.register()', '')
 skeleton = ui+'Model/GGMenuSkeleton.swift'
-for tab in ['moreVpn','moreFakeGifts']:
-    section(skeleton,'        GGSkeletonTab(id: .'+tab+',','\n')
+section(skeleton,'        GGSkeletonTab(id: .moreVpn,','\n')
 
 # Pulse uses local alerts only. Keep the existing silent audio opt-in and stop-on-disable.
 p = push+'GGSideloadPushSettings.swift'
@@ -118,7 +116,6 @@ ru = {
     "menu.tab.more.aboutInfo": "Версия, исходный код и лицензии",
     "menu.settings.languageFooter": "Меняет язык раздела Cursé. Для основного приложения выбери язык в настройках Telegram.",
     "menu.root.searchPlaceholder": "Поиск по Cursé",
-    "menu.about.sourceCode": "Исходный код GhostGram v2",
     "sideloadPush.menu.localHeader": "Pulse · Доставка",
     "sideloadPush.menu.localKeepAlive": "Уведомления в фоне",
     "sideloadPush.menu.localKeepAliveInfo": "Поддерживать соединение при блокировке экрана",
@@ -132,7 +129,6 @@ en = {
     "menu.tab.more.sideloadPushInfo":"Background delivery, sound and filters",
     "menu.category.moreInfo":"Notifications, language and Cursé settings",
     "menu.settings.languageFooter":"Changes the Cursé menu language. Use Telegram settings for the rest of the app.",
-    "menu.about.sourceCode":"GhostGram v2 source code",
     "sideloadPush.menu.localHeader":"Pulse",
     "sideloadPush.menu.localKeepAlive":"Background notifications",
     "sideloadPush.menu.localFooter":"Pulse plays silent audio in the background and can increase battery use. Delivery may stop if you close Cursé or iOS suspends it.",
@@ -159,5 +155,6 @@ for lang in ['en','ru','ar','uk']:
             data[key]=overrides.get(key,v)
         path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
     assert set(overrides)<=seen, set(overrides)-seen
+labs.apply(base, replace, section)
 subprocess.run([sys.executable,'Ghostgram/Strings/generate.py'],check=True)
 print('Cursé 0.2.0 Alpha settings applied')
