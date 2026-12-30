@@ -1,0 +1,12 @@
+*.ipa
+*.p12
+*.mobileprovision
+*.key
+*.pem
+.env*
+ghostgram-configuration.json
+__pycache__/
+.DS_Store
+build-output/
+src/
+diagnostics/

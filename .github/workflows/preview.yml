@@ -1,0 +1,337 @@
+name: Cursé · Public preview
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_ipa:
+        description: Build a preview IPA after Linux checks (no Telegram login)
+        type: boolean
+        default: false
+      disk_cache:
+        description: Try reusing compiled Bazel outputs
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: curse-public
+  cancel-in-progress: false
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: brand
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Fuilex/GhostGram-v2
+          ref: e7c392aa3d76150a176fdead882ed786c1136bff
+          path: src
+          persist-credentials: false
+          sparse-checkout: |
+            Ghostgram
+            build-system/Make
+      - name: Apply patches and check translations
+        working-directory: src
+        run: |
+          set -eu
+          test -s ../brand/Curse.png
+          grep -q -- '--cacheDir' build-system/Make/Make.py
+          python3 ../brand/curse.py
+          python3 Ghostgram/Strings/check.py --no-upstream --allow-unused
+  ipa:
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ipa && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: brand
+      - name: Check icon and Xcode
+        run: |
+          set -eu
+          test -s brand/Curse.png || { echo "::error::Upload Curse.png to the root of main"; exit 1; }
+          sips -g pixelWidth -g pixelHeight brand/Curse.png
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          dev=$(cd /Applications/Xcode_27.1.app && pwd -P)
+          sudo xcode-select -s "$dev/Contents/Developer"
+          xcodebuild -version | grep -Fx 'Xcode 27.1'
+          xcrun --sdk iphoneos --show-sdk-version
+          df -h .
+      - uses: actions/checkout@v4
+        with:
+          repository: Fuilex/GhostGram-v2
+          ref: e7c392aa3d76150a176fdead882ed786c1136bff
+          path: src
+          persist-credentials: false
+          submodules: recursive
+      - name: Apply Curse branding
+        run: |
+          set -eu
+          cd src
+          icon=Telegram/Telegram-iOS/GhostgramAppIcon.xcassets/AppIconLLC.appiconset/Ghostgram.png
+          test -f "$icon"
+          sips -s format png -z 1024 1024 ../brand/Curse.png --out "$icon"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('Telegram/BUILD')
+          text = p.read_text()
+          old = '<string>Ghostgram</string> <!-- GHOST: app name -->'
+          assert text.count(old) == 9
+          p.write_text(text.replace(old, '<string>Cursé</string>'))
+          PY
+          df -h .
+      - name: Import fake codesigning certificates and renew expired profiles
+        working-directory: src
+        run: |
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 - <<'PY'
+          import datetime, glob, os, plistlib, subprocess, tempfile
+
+          identity = "Apple Distribution: Telegram FZ-LLC (C67CF9S4VU)"
+          for path in sorted(glob.glob("build-system/fake-codesigning/profiles/*.mobileprovision")):
+              raw_xml = subprocess.check_output(["security", "cms", "-D", "-i", path])
+              xml_start = raw_xml.find(b"<?xml")
+              if xml_start > 0:
+                  raw_xml = raw_xml[xml_start:]
+              plist = plistlib.loads(raw_xml)
+              plist["ExpirationDate"] = datetime.datetime(2030, 10, 29, 0, 0, 0)
+              plist.pop("DER-Encoded-Profile", None)
+              with tempfile.NamedTemporaryFile(suffix=".plist", delete=False) as tf:
+                  plistlib.dump(plist, tf)
+                  tmp_path = tf.name
+              try:
+                  subprocess.check_call([
+                      "security", "cms", "-S",
+                      "-k", "temp.keychain",
+                      "-N", identity,
+                      "-i", tmp_path,
+                      "-o", path,
+                  ])
+              finally:
+                  os.unlink(tmp_path)
+              # Sanity check that the re-signed profile decodes cleanly
+              verify_xml = subprocess.check_output(["security", "cms", "-D", "-i", path])
+              verify_plist = plistlib.loads(verify_xml[verify_xml.find(b"<?xml"):])
+              print(f"Renewed {os.path.basename(path)} -> ExpirationDate {verify_plist['ExpirationDate']}")
+          PY
+
+      - name: Apply Cursé 0.2 settings and verify localization
+        working-directory: src
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = e7c392aa3d76150a176fdead882ed786c1136bff
+          python3 ../brand/curse.py
+          python3 Ghostgram/Strings/check.py --no-upstream --allow-unused
+          tile=Ghostgram/GGSettingsUI/Assets/GGSettingsUI.xcassets/GGSettingsUI/SettingsTile.imageset
+          for spec in 29:1 58:2 87:3; do
+            side=${spec%:*}
+            scale=${spec#*:}
+            suffix="@${scale}x"
+            if [ "$scale" = 1 ]; then suffix=''; fi
+            target="$tile/SettingsTile$suffix.png"
+            test -f "$target"
+            sips -s format png -z "$side" "$side" ../brand/Curse.png --out "$target"
+          done
+      - name: Apply Ghostgram submodule patches
+        working-directory: src
+        run: |
+          chmod +x build-system/GGBuild.sh build-system/GGXcodeConfig.sh
+          GG_PATCHES_ONLY=1 build-system/GGBuild.sh
+
+      - name: Allow reviewed playlist avatar access for GhostGram 20021
+        working-directory: src
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          target = 'submodules/TelegramUI/Sources/GGAppleMusicPlaylistController.swift'
+          assert hashlib.sha256(Path(target).read_bytes()).hexdigest() == '1056ebdf38534229dd04ca2e3ff2ee33f697c3ef85303b2bd7a8132833cd43bf'
+          for name in ['AllowedImporters.txt','AllowedPostboxAccess.txt']:
+              p = Path('submodules/Postbox') / name
+              lines = p.read_text().splitlines()
+              if target not in lines:
+                  idx = next((i for i, line in enumerate(lines) if line and not line.startswith('#') and line > target), len(lines))
+                  lines.insert(idx, target)
+                  p.write_text('\n'.join(lines) + '\n')
+          PY
+
+      - name: Restore Bazel dependency downloads
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/curse-deps
+          key: curse-repo-arm64-27.1-e7c392aa-v1
+      - name: Restore compiled outputs
+        if: inputs.disk_cache
+        id: compiled
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ~/curse-objects
+          key: curse-obj-v1-${{ runner.arch }}-27.1-e7c392aa-${{ github.sha }}
+          restore-keys: |
+            curse-obj-v1-${{ runner.arch }}-27.1-e7c392aa-
+      - name: Write Ghostgram build configuration
+        working-directory: src
+        env:
+          API_ID: "0"
+          API_HASH: "00000000000000000000000000000000"
+        run: |
+          set -eu
+          umask 077
+          rm -f build-system/ghostgram-configuration.json
+          cat > build-system/ghostgram-configuration.json <<EOF
+          {
+            "bundle_id": "ph.telegra.Telegraph",
+            "api_id": "${API_ID}",
+            "api_hash": "${API_HASH}",
+            "team_id": "C67CF9S4VU",
+            "app_center_id": "0",
+            "is_internal_build": "false",
+            "is_appstore_build": "false",
+            "appstore_id": "0",
+            "app_specific_url_scheme": "tg",
+            "premium_iap_product_id": "",
+            "enable_siri": false,
+            "enable_icloud": false
+          }
+          EOF
+
+      - name: Build IPA with 30 second progress updates
+        working-directory: src
+        run: |
+          set -e
+          trap 'rm -f build-system/ghostgram-configuration.json ../diagnostics/build.log' EXIT
+          mkdir -p build-output/ipa "$HOME/curse-deps"
+          printf '\nbuild --repository_cache=%s/curse-deps\n' "$HOME" >> .bazelrc
+          cache_args=()
+          if [[ "${{ inputs.disk_cache }}" == true && $(df -Pk . | awk 'END {print $4}') -gt 26214400 ]]; then
+            cache_args+=("--cacheDir=$HOME/curse-objects")
+            echo 'build --experimental_disk_cache_gc_max_size=3G --experimental_disk_cache_gc_idle_delay=2s' >> .bazelrc
+            echo "Compiled cache enabled. Restored key: ${{ steps.compiled.outputs.cache-matched-key }}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Compiled cache disabled or less than 25 GiB free" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat > "$RUNNER_TEMP/monitor.py" <<'PY'
+          import os, re, shutil, subprocess as sp, sys, time
+          from pathlib import Path
+          out=Path('../diagnostics')
+          out.mkdir(exist_ok=True)
+          log=out/'build.log'
+          start=time.monotonic()
+          def heartbeat():
+              with log.open('rb') as f:
+                  f.seek(max(0,log.stat().st_size-524288))
+                  lines=f.read().decode('utf8','replace').splitlines()
+              current=next((x for x in reversed(lines) if re.search(r'\[[\d,]+ / [\d,]+\]',x)), 'waiting for Bazel')
+              stats=sp.check_output(['ps','-A','-o','pcpu=,rss=,comm='],text=True).splitlines()
+              rows=[s.split(None,2) for s in stats if len(s.split(None,2))==3]
+              top=sorted(rows,key=lambda a:float(a[0]),reverse=True)[:3]
+              cpu=', '.join(f'{os.path.basename(name)} {pct}% RSS {int(rss)//1024}MiB' for pct,rss,name in top)
+              free=shutil.disk_usage('.').free/2**30
+              current = re.search(r'\[[\d,]+ / [\d,]+\]', current)
+              current = current.group() if current else 'waiting for Bazel'
+              status=f'[{int(time.monotonic()-start)}s] disk {free:.1f}GiB free | last output {int(time.time()-log.stat().st_mtime)}s ago | {cpu} | {current[:180]}'
+              print(status,flush=True)
+              with (out/'progress.txt').open('a') as f: print(status,file=f)
+          with log.open('wb') as stream:
+              proc=sp.Popen(sys.argv[1:],stdout=stream,stderr=sp.STDOUT)
+              while True:
+                  try:
+                      rc=proc.wait(timeout=30)
+                  except sp.TimeoutExpired:
+                      rc=None
+                  try: heartbeat()
+                  except Exception as e: print('Monitor:',e,flush=True)
+                  if rc is not None: break
+          if rc:
+              lines=log.read_text(errors='replace').splitlines()
+              for line in ([s for s in lines if re.search('ERROR:|error:|fatal:|No space left',s)][:12]+lines[-24:]):
+                  match = re.search(r'[a-zA-Z0-9_./-]+[.](?:swift|m|mm|h|cc|cpp|bzl):[0-9]+(?::[0-9]+)?', line)
+                  if match: print('Compiler location: '+match.group()[:180])
+              print('Build failed, exit code',rc)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              print(f'Build duration: {time.monotonic()-start:.0f} seconds. Exit code: {rc}',file=summary)
+              with log.open(errors='replace') as source:
+                  for line in source:
+                      for count in re.findall(r'([0-9,]+) disk cache hit',line):
+                          print('Disk cache hits:',count,file=summary)
+          sys.exit(rc)
+          PY
+          python3 -u "$RUNNER_TEMP/monitor.py" python3 -u build-system/Make/Make.py \
+            "${cache_args[@]}" --overrideXcodeVersion build \
+            --configurationPath build-system/ghostgram-configuration.json \
+            --codesigningInformationPath build-system/fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="${{ github.run_number }}"
+          cp bazel-bin/Telegram/Telegram.ipa build-output/ipa/Curse-Alpha.ipa
+          test -s build-output/ipa/Curse-Alpha.ipa
+
+      - name: Validate IPA
+        working-directory: src/build-output/ipa
+        run: |
+          python3 - <<'PY'
+          import zipfile, plistlib, re
+          with zipfile.ZipFile('Curse-Alpha.ipa') as z:
+              assert z.testzip() is None
+              assert not any('/GGXrayCore.framework/' in n for n in z.namelist()), 'Unexpected Xray framework'
+              assert not any(n.endswith('/ghostgram-configuration.json') for n in z.namelist())
+              main, = [n for n in z.namelist() if re.fullmatch(r'Payload/[^/]+[.]app/Info.plist',n)]
+              info = plistlib.loads(z.read(main))
+              print(info.get('CFBundleDisplayName'), info.get('CFBundleIdentifier'))
+              assert info['CFBundleDisplayName'] == 'Cursé'
+              assert 'audio' in info.get('UIBackgroundModes', [])
+          PY
+          shasum -a 256 Curse-Alpha.ipa | tee SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Curse-0.2.0-Alpha
+          path: |
+            src/build-output/ipa/Curse-Alpha.ipa
+            src/build-output/ipa/SHA256.txt
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+
+      - name: Check cache size before upload
+        if: inputs.disk_cache && steps.compiled.outputs.cache-hit != 'true'
+        id: size
+        continue-on-error: true
+        run: |
+          set -eu
+          cd "$HOME"
+          test -d curse-objects || exit 0
+          for i in {1..6}; do
+            size=$(du -sk curse-objects | cut -f1)
+            if (( size > 0 && size <= 4194304 )); then
+              echo 'save=yes' >> "$GITHUB_OUTPUT"
+              break
+            fi
+            sleep 5
+          done
+          echo "Compiled cache size: $size KiB. Upload limit: 4 GiB." >> "$GITHUB_STEP_SUMMARY"
+      - name: Save compiled outputs
+        if: steps.size.outputs.save == 'yes'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/curse-objects
+          key: curse-obj-v1-${{ runner.arch }}-27.1-e7c392aa-${{ github.sha }}
+      - name: Keep build diagnostics
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Curse-diagnostics
+          path: diagnostics/progress.txt
+          if-no-files-found: ignore
+          retention-days: 2
+
