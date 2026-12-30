@@ -42,3 +42,24 @@ def apply(base, replace):
     replace(ui+'Previews/GGContextMenuBlurPreviewView.swift', '"Чат Ghostgram" : "Ghostgram Chat"', '"Чат Cursé" : "Cursé Chat"')
     replace(renderer, 'proportional Ghost icon + balanced "GHOSTGRAM" label', 'Cursé mark and label')
     assert '"GHOSTGRAM"' not in (base / renderer).read_text()
+
+    # The login controller uses the bundled alternate icon, not the home-screen icon.
+    import struct
+    import subprocess
+    import sys
+    from pathlib import Path
+    art = Path(__file__).with_name('Curse.png')
+    icons = base / 'Features/Interface/Assets/AppIcons/Ghost.alticon'
+    intro = Path('submodules/RMIntro/Sources/platform/ios/RMIntroViewController.m')
+    assert '[UIImage imageNamed:@"GhostgramIcon@3x"]' in intro.read_text()
+    assert (icons / 'GhostgramIcon@3x.png').is_file()
+    for icon in sorted(icons.glob('Ghostgram*.png')):
+        header = icon.read_bytes()[:24]
+        if not header.startswith(b'\x89PNG\r\n\x1a\n'):
+            raise ValueError(f'Unexpected format of {icon}')
+        width, height = struct.unpack('>II', header[16:24])
+        assert width == height and 0 < width <= 4096
+        if sys.platform == 'darwin':
+            subprocess.run(['sips', '-s', 'format', 'png', '-z', str(height), str(width),
+                            str(art), '--out', str(icon)], check=True)
+            assert icon.read_bytes()[16:24] == header[16:24]
