@@ -36,6 +36,7 @@ jobs:
             Ghostgram
             build-system/Make
             submodules/RMIntro
+            submodules/TelegramUI/Components/TabBarComponent/Sources
             submodules/TelegramUI/Sources
             submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources
             submodules/TelegramUI/Components/NavigationBarComponent/Sources
@@ -43,6 +44,8 @@ jobs:
         working-directory: src
         run: |
           set -eu
+          git ls-tree -r --name-only HEAD | grep -E '/[^/]*(TabBarController|TabBarNode|LiquidLens|ChatTitlePanel|ChatTitleView|ChatInputActionButtons|ChatTextInputActionButtons|ChatTextInputLayout)[^/]*\.swift$' | head -70
+          git grep -nE '"[^"]*(Ghost[Gg]ram|GHOSTGRAM)' -- submodules/TelegramUI/Sources | grep -vE 'https?:|org.ghostgram' | cut -c1-200 | head -40
           test -s ../brand/Curse.png
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py
