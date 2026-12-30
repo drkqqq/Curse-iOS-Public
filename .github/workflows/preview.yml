@@ -36,11 +36,13 @@ jobs:
             Ghostgram
             build-system/Make
             submodules/RMIntro
+            submodules/TelegramUI/Sources
+            submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources
+            submodules/TelegramUI/Components/NavigationBarComponent/Sources
       - name: Apply patches and check translations
         working-directory: src
         run: |
           set -eu
-          git ls-tree -r --name-only HEAD | grep -E '/(ChatTextInputPanelNode|ChatControllerNode|NavigationBarImpl|TabBarControllerImpl|GlassBackgroundComponent|ChatInputPanelContainer|ChatInputPanelNode|ChatInputPanelComponent|ChatControllerImpl|LiquidLens).swift$'
           test -s ../brand/Curse.png
           grep -q -- '--cacheDir' build-system/Make/Make.py
           python3 ../brand/curse.py
@@ -50,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           swiftc --version
-          git diff --name-only -z -- 'Ghostgram/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
+          git diff --name-only -z -- 'Ghostgram/*.swift' 'submodules/TelegramUI/*.swift' | xargs -0 -r -n 1 swiftc -frontend -parse
           python3 ../brand/check_alpha.py
   ipa:
     needs: checks
