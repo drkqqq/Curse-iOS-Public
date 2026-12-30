@@ -91,7 +91,9 @@ jobs:
           text = p.read_text()
           old = '<string>Ghostgram</string> <!-- GHOST: app name -->'
           assert text.count(old) == 9
-          p.write_text(text.replace(old, '<string>Cursé</string>'))
+          embed = '    ipa_post_processor = "//Ghostgram/Features/Vless:EmbedXrayCore",'
+          assert text.count(embed) == 1
+          p.write_text(text.replace(embed, '').replace(old, '<string>Cursé</string>'))
           PY
           df -h .
       - name: Import fake codesigning certificates and renew expired profiles
@@ -150,6 +152,11 @@ jobs:
         working-directory: src
         run: |
           chmod +x build-system/GGBuild.sh build-system/GGXcodeConfig.sh
+          # Patches only check for the config path. Keep real credentials out of this phase.
+          config=build-system/ghostgram-configuration.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          printf '{}\n' > "$config"
           GG_PATCHES_ONLY=1 build-system/GGBuild.sh
 
       - name: Allow reviewed playlist avatar access for GhostGram 20021
@@ -341,4 +348,5 @@ jobs:
           path: diagnostics/progress.txt
           if-no-files-found: ignore
           retention-days: 2
+
 
